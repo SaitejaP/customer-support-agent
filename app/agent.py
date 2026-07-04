@@ -1,14 +1,71 @@
+from pydantic import BaseModel, Field
+
 from google.adk.agents import Agent
 from google.adk.apps import App
+from google.adk.events import Event
 from google.adk.models import Gemini
+from google.adk.workflow import Workflow, START, Edge, node
+from google.genai import types
 
-agent = Agent(
-    name="agent",
-    model=Gemini(model="gemini-flash-latest"),
-    instruction="You are a helpful assistant.",
+
+# Define schema for query classification
+class Classification(BaseModel):
+    is_shipping_related: bool = Field(
+        description="True if the user query is related to shipping (rates, tracking, delivery, returns). False if it is unrelated (e.g. coding, general knowledge, math, etc.)."
+    )
+
+
+# 1. Classification Node (LLM Agent)
+classifier_agent = Agent(
+    name="classifier_agent",
+    model=Gemini(
+        model="gemini-flash-latest",
+        retry_options=types.HttpRetryOptions(attempts=3),
+    ),
+    instruction="Classify whether the user query is related to shipping (rates, tracking, delivery, returns) or unrelated.",
+    output_schema=Classification,
+)
+
+
+# 2. Router Node (Function)
+@node
+def router_node(node_input: Classification) -> Event:
+    if node_input.is_shipping_related:
+        return Event(output=node_input, route="shipping")
+    return Event(output=node_input, route="unrelated")
+
+
+# 3. Shipping FAQ Agent Node (LLM Agent)
+faq_agent = Agent(
+    name="shipping_faq_agent",
+    model=Gemini(
+        model="gemini-flash-latest",
+        retry_options=types.HttpRetryOptions(attempts=3),
+    ),
+    instruction="You are a polite customer support representative for a shipping company. Answer the customer's query about shipping rates, tracking, delivery, or returns clearly and accurately.",
+)
+
+
+# 4. Decline Node (Function)
+@node
+def decline_node(node_input: Classification):
+    msg = "I'm sorry, but I can only answer questions related to shipping (such as rates, tracking, delivery, and returns). How can I help you with your shipping needs today?"
+    yield Event(content=types.Content(role='model', parts=[types.Part.from_text(text=msg)]))
+    yield Event(output=msg)
+
+
+# Graph Workflow definition
+root_agent = Workflow(
+    name="customer_support_workflow",
+    edges=[
+        Edge(from_node=START, to_node=classifier_agent),
+        Edge(from_node=classifier_agent, to_node=router_node),
+        Edge(from_node=router_node, to_node=faq_agent, route="shipping"),
+        Edge(from_node=router_node, to_node=decline_node, route="unrelated"),
+    ],
 )
 
 app = App(
-    root_agent=agent,
+    root_agent=root_agent,
     name="app",
 )
