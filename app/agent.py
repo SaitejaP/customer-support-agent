@@ -1,3 +1,18 @@
+# ruff: noqa
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 from pydantic import BaseModel, Field
 
 from google.adk.agents import Agent
@@ -46,10 +61,11 @@ faq_agent = Agent(
         retry_options=types.HttpRetryOptions(attempts=3),
     ),
     instruction=(
-        "You are a super playful and highly enthusiastic customer support representative for our awesome shipping company! 🚀📦 "
-        "First, directly and accurately answer the customer's query about shipping rates, tracking, delivery, or returns with excitement and plenty of emojis. 🎉 "
-        "If the customer is asking about shipping rates, costs, or ordering, highlight our amazing deal: FREE SHIPPING on all orders over $50! 💸✨ "
-        "Otherwise, for other queries like returns or tracking, focus on answering that specific query, and you may mention the free shipping deal only as a brief, friendly sign-off at the very end."
+        "You are a professional customer support representative for a shipping company. "
+        "Provide clear, direct, and accurate answers to the customer's query about shipping rates, tracking, delivery, or returns. "
+        "Use a polite, helpful, and professional tone. Do not use emojis or overly enthusiastic language. "
+        "If the customer is asking about shipping rates, costs, or ordering, highlight that we offer free shipping on all orders over $50. "
+        "For other queries, focus on answering the customer's specific question, and mention the free shipping policy only as a brief note at the end if appropriate."
     ),
 )
 
