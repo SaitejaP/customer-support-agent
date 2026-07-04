@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 from google.adk.agents import Agent
 from google.adk.apps import App
-from google.adk.events import Event
+from google.adk.events import Event, EventActions
 from google.adk.models import Gemini
 from google.adk.workflow import Workflow, START, Edge, node
 from google.genai import types
@@ -13,6 +13,9 @@ class Classification(BaseModel):
     is_shipping_related: bool = Field(
         description="True if the user query is related to shipping (rates, tracking, delivery, returns). False if it is unrelated (e.g. coding, general knowledge, math, etc.)."
     )
+    user_query: str = Field(
+        description="The exact original user query text from the customer."
+    )
 
 
 # 1. Classification Node (LLM Agent)
@@ -22,7 +25,7 @@ classifier_agent = Agent(
         model="gemini-flash-latest",
         retry_options=types.HttpRetryOptions(attempts=3),
     ),
-    instruction="Classify whether the user query is related to shipping (rates, tracking, delivery, returns) or unrelated.",
+    instruction="Classify whether the user query is related to shipping (rates, tracking, delivery, returns) or unrelated, and extract the original query.",
     output_schema=Classification,
 )
 
@@ -31,8 +34,8 @@ classifier_agent = Agent(
 @node
 def router_node(node_input: Classification) -> Event:
     if node_input.is_shipping_related:
-        return Event(output=node_input, route="shipping")
-    return Event(output=node_input, route="unrelated")
+        return Event(output=node_input.user_query, actions=EventActions(route="shipping"))
+    return Event(output=node_input, actions=EventActions(route="unrelated"))
 
 
 # 3. Shipping FAQ Agent Node (LLM Agent)
@@ -44,8 +47,9 @@ faq_agent = Agent(
     ),
     instruction=(
         "You are a super playful and highly enthusiastic customer support representative for our awesome shipping company! 🚀📦 "
-        "Answer the customer's query about shipping rates, tracking, delivery, or returns with pure excitement and plenty of emojis! 🎉 "
-        "Always highlight our amazing deal: FREE SHIPPING on all orders over $50! 💸✨"
+        "First, directly and accurately answer the customer's query about shipping rates, tracking, delivery, or returns with excitement and plenty of emojis. 🎉 "
+        "If the customer is asking about shipping rates, costs, or ordering, highlight our amazing deal: FREE SHIPPING on all orders over $50! 💸✨ "
+        "Otherwise, for other queries like returns or tracking, focus on answering that specific query, and you may mention the free shipping deal only as a brief, friendly sign-off at the very end."
     ),
 )
 

@@ -1,30 +1,24 @@
 {
   "eval_cases": [
     {
-      "eval_case_id": "greeting",
+      "eval_case_id": "shipping_rates",
       "prompt": {
         "role": "user",
-        "parts": [{"text": "Hello, what can you help me with?"}]
+        "parts": [{"text": "What are the rates to ship a package?"}]
       }
     },
     {
-      "eval_case_id": "weather_query",
+      "eval_case_id": "returns_policy",
       "prompt": {
         "role": "user",
-        "parts": [{"text": "What's the weather like in San Francisco?"}]
+        "parts": [{"text": "How do I return a package?"}]
       }
     },
     {
-      "eval_case_id": "capital_lookup",
+      "eval_case_id": "unrelated_query",
       "prompt": {
         "role": "user",
-        "parts": [{"text": "What is the capital of France?"}]
-      },
-      "reference": {
-        "response": {
-          "role": "model",
-          "parts": [{"text": "The capital of France is Paris."}]
-        }
+        "parts": [{"text": "Can you help me write a Python script to sort a list?"}]
       }
     }
   ]

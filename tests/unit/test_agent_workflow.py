@@ -32,18 +32,23 @@ def reset_model_clients():
 @pytest.mark.asyncio
 async def test_shipping_query_routing():
     reset_model_clients()
+    # We patch Client so it doesn't try to access Vertex AI or network APIs
     with patch("google.genai.Client") as mock_client_cls:
         mock_client = MagicMock()
         mock_client_cls.return_value = mock_client
-        mock_client.vertexai = False
+        mock_client.vertexai = False # Force Gemini API path
 
-        mock_response_classifier = create_mock_response('{"is_shipping_related": true}')
+        # Set up a mock async response for classifier_agent
+        mock_response_classifier = create_mock_response('{"is_shipping_related": true, "user_query": "What are the rates to ship?"}')
+
+        # Set up a mock async response for shipping_faq_agent
         mock_response_faq = create_mock_response("Shipping rates start at $5.00.")
 
+        # The Client.aio.models.generate_content mock
         mock_generate_content = AsyncMock()
         mock_generate_content.side_effect = [
-            mock_response_classifier,
-            mock_response_faq,
+            mock_response_classifier,  # First call (classifier_agent)
+            mock_response_faq,         # Second call (shipping_faq_agent)
         ]
         mock_client.aio.models.generate_content = mock_generate_content
 
@@ -68,6 +73,7 @@ async def test_shipping_query_routing():
                         texts.append(part.text)
 
         assert len(texts) > 0
+        # The final text should be the FAQ answer
         assert any("rates start at $5.00" in t for t in texts)
 
 
@@ -79,7 +85,8 @@ async def test_unrelated_query_routing():
         mock_client_cls.return_value = mock_client
         mock_client.vertexai = False
 
-        mock_response_classifier = create_mock_response('{"is_shipping_related": false}')
+        # Set up a mock async response for classifier_agent (unrelated query)
+        mock_response_classifier = create_mock_response('{"is_shipping_related": false, "user_query": "Can you write some code?"}')
 
         mock_generate_content = AsyncMock(return_value=mock_response_classifier)
         mock_client.aio.models.generate_content = mock_generate_content
@@ -105,4 +112,5 @@ async def test_unrelated_query_routing():
                         texts.append(part.text)
 
         assert len(texts) > 0
+        # The final text should be the polite decline message
         assert any("only answer questions related to shipping" in t for t in texts)
